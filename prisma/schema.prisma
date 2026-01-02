@@ -1,0 +1,168 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// HYDRASPARK Dating App Schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// User model for authentication and basic info
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  password     String?
+  name         String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  profile      Profile?
+  photos       Photo[]
+  swipesGiven  Swipe[]  @relation("Swiper")
+  swipesReceived Swipe[] @relation("Swipee")
+  matchesInitiated Match[] @relation("MatchInitiator")
+  matchesReceived  Match[] @relation("MatchReceiver")
+  sentMessages    Message[] @relation("MessageSender")
+  receivedMessages Message[] @relation("MessageReceiver")
+  vibeAnswers   VibeAnswer[]
+  subscription  Subscription?
+
+  // Admin role
+  isAdmin      Boolean  @default(false)
+}
+
+// Extended profile information
+model Profile {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Basic info
+  displayName  String
+  age          Int
+  gender       String
+  bio          String
+  location     String
+  latitude     Float?   // for distance calculations
+  longitude    Float?   // for distance calculations
+
+  // Preferences
+  genderPreference String
+  ageMin       Int      @default(18)
+  ageMax       Int      @default(50)
+  maxDistance  Int      @default(25) // miles: 25, 50, 75, 100
+
+  // Verification
+  isVerified   Boolean  @default(false)
+  verifiedAt   DateTime?
+
+  // Stats
+  spotlightsUsedToday Int @default(0)
+  spotlightResetAt    DateTime?
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+// User photos
+model Photo {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  url          String
+  isPrimary    Boolean  @default(false)
+  order        Int      @default(0)
+
+  createdAt    DateTime @default(now())
+}
+
+// Swipe history
+model Swipe {
+  id           String   @id @default(cuid())
+  swiperId     String
+  swiper       User     @relation("Swiper", fields: [swiperId], references: [id], onDelete: Cascade)
+
+  swipeeId     String
+  swipee       User     @relation("Swipee", fields: [swipeeId], references: [id], onDelete: Cascade)
+
+  action       String   // "like", "pass", "spotlight"
+  createdAt    DateTime @default(now())
+
+  @@unique([swiperId, swipeeId])
+}
+
+// Matches between users
+model Match {
+  id           String   @id @default(cuid())
+  user1Id      String
+  user1        User     @relation("MatchInitiator", fields: [user1Id], references: [id], onDelete: Cascade)
+
+  user2Id      String
+  user2        User     @relation("MatchReceiver", fields: [user2Id], references: [id], onDelete: Cascade)
+
+  matchScore   Int      @default(0)  // compatibility percentage
+  isActive     Boolean  @default(true)
+
+  createdAt    DateTime @default(now())
+
+  @@unique([user1Id, user2Id])
+}
+
+// Chat messages
+model Message {
+  id           String   @id @default(cuid())
+  matchId      String?
+  senderId     String
+  sender       User     @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+
+  receiverId   String
+  receiver     User     @relation("MessageReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  content      String
+  isRead       Boolean  @default(false)
+
+  createdAt    DateTime @default(now())
+
+  @@index([matchId])
+  @@index([senderId])
+  @@index([receiverId])
+}
+
+// Vibe question answers
+model VibeAnswer {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  questionId   Int      // 1-12 for the 12 vibe questions
+  answer       String
+
+  createdAt    DateTime @default(now())
+
+  @@unique([userId, questionId])
+}
+
+// Premium subscription
+model Subscription {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  isActive     Boolean  @default(false)
+  planType     String   // "monthly", "yearly"
+  stripeCustomerId String?
+  stripeSubscriptionId String?
+
+  startedAt    DateTime?
+  endsAt       DateTime?
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
